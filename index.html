@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Speed Test</title>
+    <style>
+        body { 
+            font-family: sans-serif; background: #0f172a; color: white; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100vh; margin: 0; 
+        }
+        .game-box { 
+            background: #1e293b; padding: 2rem; border-radius: 15px; text-align: center; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); width: 320px;
+        }
+        #click-btn {
+            width: 150px; height: 150px; border-radius: 50%; border: none;
+            background: linear-gradient(45deg, #00f2fe, #4facfe);
+            color: white; font-size: 1.5rem; font-weight: bold; cursor: pointer;
+            margin: 20px 0; transition: transform 0.1s; user-select: none;
+        }
+        #click-btn:active { transform: scale(0.9); }
+        input { 
+            width: 80%; padding: 10px; margin-bottom: 10px; border-radius: 5px; 
+            border: none; text-align: center; 
+        }
+        table { width: 100%; margin-top: 20px; border-top: 1px solid #334155; }
+        th, td { padding: 8px; font-size: 0.9rem; }
+        .score-val { color: #00f2fe; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="game-box">
+        <h2>Speed Clicker</h2>
+        <input type="text" id="playerName" placeholder="Your Name" maxlength="10">
+        <div>Time: <span id="timer">5</span>s | Clicks: <span id="count">0</span></div>
+        
+        <button id="click-btn">START</button>
+        
+        <table>
+            <thead><tr><th>Rank</th><th>Name</th><th>CPS</th></tr></thead>
+            <tbody id="leaderboard"></tbody>
+        </table>
+    </div>
+
+    <script>
+        // Variables
+        let clicks = 0;
+        let timeLeft = 5;
+        let isPlaying = false;
+        let timer;
+
+        const btn = document.getElementById('click-btn');
+        const timerDisplay = document.getElementById('timer');
+        const countDisplay = document.getElementById('count');
+        const nameInput = document.getElementById('playerName');
+        const board = document.getElementById('leaderboard');
+
+        // Load leaderboard on start
+        showLeaderboard();
+
+        // Clicking Logic
+        btn.addEventListener('click', () => {
+            if (nameInput.value === "") {
+                alert("Enter a name first!");
+                return;
+            }
+
+            if (!isPlaying && timeLeft === 5) {
+                startLevel();
+            }
+
+            if (isPlaying) {
+                clicks++;
+                countDisplay.innerText = clicks;
+            }
+        });
+
+        function startLevel() {
+            isPlaying = true;
+            nameInput.disabled = true;
+            btn.innerText = "CLICK!";
+            
+            timer = setInterval(() => {
+                timeLeft--;
+                timerDisplay.innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    endLevel();
+                }
+            }, 1000);
+        }
+
+        function endLevel() {
+            clearInterval(timer);
+            isPlaying = false;
+            btn.innerText = "RESET";
+            const cps = (clicks / 5).toFixed(2);
+            saveScore(nameInput.value, cps);
+            
+            // Allow reset
+            btn.onclick = () => { location.reload(); };
+        }
+
+        function saveScore(name, cps) {
+            let scores = JSON.parse(localStorage.getItem('clickScores')) || [];
+            scores.push({name, cps});
+            scores.sort((a, b) => b.cps - a.cps);
+            localStorage.setItem('clickScores', JSON.stringify(scores.slice(0, 5)));
+            showLeaderboard();
+        }
+
+        function showLeaderboard() {
+            let scores = JSON.parse(localStorage.getItem('clickScores')) || [];
+            board.innerHTML = scores.map((s, i) => 
+                `<tr><td>#${i+1}</td><td>${s.name}</td><td class="score-val">${s.cps}</td></tr>`
+            ).join('');
+        }
+    </script>
+</body>
+</html>
