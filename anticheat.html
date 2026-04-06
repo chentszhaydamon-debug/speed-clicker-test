@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anti-Cheat Speed Test</title>
+    <style>
+        body { font-family: sans-serif; background: #0f172a; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        .game-box { background: #1e293b; padding: 2rem; border-radius: 15px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); width: 320px; border: 2px solid #334155; }
+        #click-btn { width: 150px; height: 150px; border-radius: 50%; border: none; background: linear-gradient(45deg, #f43f5e, #fb7185); color: white; font-size: 1.5rem; font-weight: bold; cursor: pointer; margin: 20px 0; transition: transform 0.1s; user-select: none; box-shadow: 0 0 20px rgba(244, 63, 94, 0.3); }
+        #click-btn:active { transform: scale(0.9); }
+        input { width: 80%; padding: 10px; margin-bottom: 10px; border-radius: 5px; border: none; text-align: center; background: #334155; color: white; }
+        table { width: 100%; margin-top: 20px; border-top: 1px solid #334155; }
+        .score-val { color: #fb7185; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="game-box">
+        <h2 style="color: #fb7185;">Anti-Cheat Mode</h2>
+        <input type="text" id="playerName" placeholder="Your Name" maxlength="10">
+        <div style="margin: 10px 0;">Time: <span id="timer">5.0</span>s | Clicks: <span id="count">0</span></div>
+        
+        <button id="click-btn">START</button>
+        
+        <table>
+            <thead><tr><th>Rank</th><th>Name</th><th>CPS</th></tr></thead>
+            <tbody id="leaderboard"></tbody>
+        </table>
+    </div>
+
+    <script>
+        let clicks = 0;
+        let timeLeft = 5.0;
+        let isPlaying = false;
+        let timer;
+        let lastClickTime = 0;
+        let intervals = [];
+        let cheatDetected = false;
+
+        const btn = document.getElementById('click-btn');
+        const timerDisplay = document.getElementById('timer');
+        const countDisplay = document.getElementById('count');
+        const nameInput = document.getElementById('playerName');
+        const board = document.getElementById('leaderboard');
+
+        // Block Space/Enter cheating
+        window.addEventListener("keydown", (e) => {
+            if (e.code === "Space" || e.code === "Enter") e.preventDefault();
+        });
+
+        btn.addEventListener('click', () => {
+            if (cheatDetected) return;
+            if (nameInput.value.trim() === "") { alert("Enter name!"); return; }
+
+            if (!isPlaying && timeLeft === 5.0) {
+                isPlaying = true;
+                nameInput.disabled = true;
+                btn.innerText = "CLICK!";
+                startTimer();
+            }
+
+            if (isPlaying) {
+                // AUTO-CLICKER DETECTION logic
+                let currentTime = performance.now();
+                if (lastClickTime > 0) {
+                    let diff = (currentTime - lastClickTime).toFixed(2);
+                    intervals.push(diff);
+                    if (intervals.length > 15) {
+                        intervals.shift();
+                        let unique = new Set(intervals);
+                        if (unique.size <= 1) { // If intervals are perfectly identical
+                            triggerCheat("Auto-clicker detected!");
+                        }
+                    }
+                }
+                lastClickTime = currentTime;
+                clicks++;
+                countDisplay.innerText = clicks;
+            }
+        });
+
+        function startTimer() {
+            timer = setInterval(() => {
+                timeLeft -= 0.1;
+                timerDisplay.innerText = timeLeft.toFixed(1);
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    isPlaying = false;
+                    const cps = (clicks / 5).toFixed(2);
+                    if (cps > 20) {
+                        triggerCheat("Too fast! Limit is 20 CPS.");
+                    } else {
+                        saveScore(nameInput.value, cps);
+                        btn.innerText = "DONE!";
+                        btn.onclick = () => location.reload();
+                    }
+                }
+            }, 100);
+        }
+
+        function triggerCheat(msg) {
+            cheatDetected = true;
+            clearInterval(timer);
+            alert(msg);
+            location.reload();
+        }
+
+        function saveScore(name, cps) {
+            let scores = JSON.parse(localStorage.getItem('antiCheatScores')) || [];
+            scores.push({name, cps: parseFloat(cps)});
+            scores.sort((a, b) => b.cps - a.cps);
+            localStorage.setItem('antiCheatScores', JSON.stringify(scores.slice(0, 5)));
+            showLeaderboard();
+        }
+
+        function showLeaderboard() {
+            let scores = JSON.parse(localStorage.getItem('antiCheatScores')) || [];
+            board.innerHTML = scores.map((s, i) => 
+                `<tr><td>#${i+1}</td><td>${s.name}</td><td class="score-val">${s.cps}</td></tr>`
+            ).join('');
+        }
+        showLeaderboard();
+    </script>
+</body>
+</html>
